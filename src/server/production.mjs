@@ -5,12 +5,12 @@ import { transaction } from "./db.mjs";
 
 const capacitySQL = `SELECT p.*, max(COALESCE(j.actual_end, greatest(now(), j.actual_start + f.minutes * interval '1 minute'))) FILTER (WHERE j.actual_start IS NOT NULL) AS last_end
   FROM printers p LEFT JOIN jobs j ON j.printer_id=p.id AND j.actual_start IS NOT NULL
-  LEFT JOIN files f ON f.id=j.file_id GROUP BY p.id ORDER BY p.id`;
+  LEFT JOIN files f ON f.id=j.file_id WHERE p.removed_at IS NULL GROUP BY p.id ORDER BY p.id`;
 
 async function recalculate(db) {
   const { rows: jobs } =
     await db.query(`SELECT j.id,f.minutes,t.deadline FROM jobs j JOIN files f ON f.id=j.file_id
-    JOIN tasks t ON t.id=j.task_id WHERE j.actual_start IS NULL`);
+    JOIN tasks t ON t.id=j.task_id WHERE j.actual_start IS NULL AND j.removed_at IS NULL`);
   const { rows: printers } = await db.query(capacitySQL);
   const {
     rows: [settings],
@@ -23,7 +23,7 @@ async function recalculate(db) {
   );
   if (!slots.length) {
     await db.query(
-      "UPDATE jobs SET printer_id=NULL,planned_start=NULL,planned_end=NULL WHERE actual_start IS NULL AND printer_id IS NOT NULL",
+      "UPDATE jobs SET printer_id=NULL,planned_start=NULL,planned_end=NULL WHERE actual_start IS NULL AND printer_id IS NOT NULL AND removed_at IS NULL",
     );
     return;
   }
@@ -34,7 +34,66 @@ async function recalculate(db) {
   );
 }
 
+async function removeJobs(column, id) {
+  await transaction(async (db) => {
+    const { rows: [work] } = await db.query(
+      `SELECT bool_or(actual_start IS NOT NULL AND actual_end IS NULL) AS running,
+              bool_or(actual_start IS NULL) AS queued
+       FROM jobs WHERE ${column}=$1 AND removed_at IS NULL`,
+      [id],
+    );
+    if (work.running)
+      throw new InputError("Finish the active print before removing this work.");
+    await db.query(
+      `UPDATE jobs SET removed_at=now() WHERE ${column}=$1 AND removed_at IS NULL`,
+      [id],
+    );
+    if (work.queued) await recalculate(db);
+  });
+}
+
 export class ProductionService {
+  async removeFile(data) {
+    const id = integer(data.get("id"), "File", 1, 2147483647);
+    await transaction(async (db) => {
+      const { rows: [file] } = await db.query(
+        "UPDATE files SET removed_at=now() WHERE id=$1 AND removed_at IS NULL RETURNING project_id",
+        [id],
+      );
+      if (!file) return;
+      await db.query(
+        `UPDATE projects SET removed_at=now() WHERE id=$1
+         AND NOT EXISTS (SELECT 1 FROM files WHERE project_id=$1 AND removed_at IS NULL)`,
+        [file.project_id],
+      );
+    });
+  }
+
+  async removePrinter(data) {
+    const id = integer(data.get("id"), "Printer", 1, 2147483647);
+    await transaction(async (db) => {
+      const running = await db.query(
+        "SELECT 1 FROM jobs WHERE printer_id=$1 AND actual_start IS NOT NULL AND actual_end IS NULL",
+        [id],
+      );
+      if (running.rowCount)
+        throw new InputError("Finish the active print before removing this printer.");
+      const result = await db.query(
+        "UPDATE printers SET removed_at=now(), enabled=false WHERE id=$1 AND removed_at IS NULL",
+        [id],
+      );
+      if (result.rowCount) await recalculate(db);
+    });
+  }
+
+  async removeJob(data) {
+    await removeJobs("id", integer(data.get("id"), "Job", 1, 2147483647));
+  }
+
+  async removeTask(data) {
+    await removeJobs("task_id", integer(data.get("id"), "Task", 1, 2147483647));
+  }
+
   async project(data) {
     const device = data.get("source") === "device";
     const folder = required(data.get("folder"), "folder path");
@@ -52,6 +111,9 @@ export class ProductionService {
       throw new InputError(
         "Folder contents changed. Inspect the folder again.",
       );
+    const excluded = new Set(data.getAll("exclude"));
+    const included = project.files.filter((file) => !excluded.has(file.name));
+    if (!included.length) throw new InputError("Include at least one G-code file.");
     const minutes = data.getAll("minutes"),
       units = data.getAll("units");
     await transaction(async (db) => {
@@ -65,7 +127,7 @@ export class ProductionService {
           project.folder,
         ],
       );
-      for (const [i, file] of project.files.entries())
+      for (const [i, file] of included.entries())
         await db.query(
           "INSERT INTO files(project_id,name,minutes,units) VALUES ($1,$2,$3,$4)",
           [
@@ -92,11 +154,13 @@ export class ProductionService {
         "INSERT INTO tasks(project_id,quantity,deadline) VALUES ($1,$2,$3) RETURNING id",
         [project, quantity, deadline],
       );
-      await db.query(
+      const jobs = await db.query(
         `INSERT INTO jobs(task_id,file_id) SELECT $1,f.id FROM files f
-        CROSS JOIN LATERAL generate_series(1,($2::int+f.units-1)/f.units) WHERE f.project_id=$3`,
+        CROSS JOIN LATERAL generate_series(1,($2::int+f.units-1)/f.units) WHERE f.project_id=$3 AND f.removed_at IS NULL`,
         [task.id, quantity, project],
       );
+      if (!jobs.rowCount)
+        throw new InputError("This project has no active files. Choose another project.");
       await recalculate(db);
     });
   }
@@ -108,7 +172,7 @@ export class ProductionService {
     await transaction(async (db) => {
       if (data.get("id")) {
         const result = await db.query(
-          "UPDATE printers SET name=$1,delay_minutes=$2,enabled=$3 WHERE id=$4",
+          "UPDATE printers SET name=$1,delay_minutes=$2,enabled=$3 WHERE id=$4 AND removed_at IS NULL",
           [
             name,
             delay,
@@ -146,7 +210,7 @@ export class ProductionService {
     await transaction(async (db) => {
       const {
         rows: [job],
-      } = await db.query("SELECT * FROM jobs WHERE id=$1", [id]);
+      } = await db.query("SELECT * FROM jobs WHERE id=$1 AND removed_at IS NULL", [id]);
       if (!job) throw new InputError("Job no longer exists.");
       if (event === "start" && !job.actual_start) {
         if (Number(data.get("printer")) !== job.printer_id)

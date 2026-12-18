@@ -83,6 +83,19 @@ test(
       assert.equal(attempts.filter((a) => a.status === "fulfilled").length, 1);
       assert.ok((await getPrinters())[0].running);
       const started = (await getJobs()).find((j) => j.actual_start);
+      await assert.rejects(
+        service.removeJob(form({ id: started.id })),
+        /active print/,
+      );
+      await assert.rejects(
+        service.removeTask(form({ id: started.task_id })),
+        /active print/,
+      );
+      await assert.rejects(
+        service.removePrinter(form({ id: started.printer_id })),
+        /active print/,
+      );
+      assert.equal((await getJobs()).length, 3);
       await service.event(form({ id: started.id, event: "finish" }));
       assert.equal((await getPrinters())[0].running, null);
       assert.equal((await getTasks())[0].complete, 1);
@@ -96,6 +109,85 @@ test(
           .filter((j) => !j.actual_start)
           .every((j) => j.printer_id === null),
       );
+      await service.printer(form({ name: "B", delay: 0 }));
+      const queued = (await getJobs()).find((j) => !j.actual_start);
+      await service.removePrinter(form({ id: queued.printer_id }));
+      assert.equal(
+        (await getJobs()).find((j) => j.id === queued.id).printer,
+        null,
+      );
+      await service.printer(form({ name: "B", delay: 0 }));
+      await service.printer(form({ name: "C", delay: 0 }));
+      const assigned = (await getJobs()).find((j) => j.id === queued.id);
+      await service.removePrinter(form({ id: assigned.printer_id }));
+      const reassigned = (await getJobs()).find((j) => j.id === queued.id);
+      assert.ok(
+        reassigned.printer_id && reassigned.printer_id !== assigned.printer_id,
+      );
+      await service.removePrinter(form({ id: started.printer_id }));
+      assert.equal(
+        (await getJobs()).find((j) => j.id === started.id).printer,
+        "A",
+      );
+
+      await service.removeFile(form({ id: p.files[0].id }));
+      assert.equal((await getProjects()).length, 0);
+      assert.equal((await inspectFolder("case")).files.length, 1);
+      assert.equal((await getJobs()).length, 3);
+      await assert.rejects(
+        service.task(
+          form({ project: p.id, quantity: 1, deadline: "2026-12-01T10:00" }),
+        ),
+        /no active files/,
+      );
+      await service.removeJob(form({ id: queued.id }));
+      await service.removeJob(form({ id: queued.id }));
+      await assert.rejects(
+        service.event(
+          form({
+            id: queued.id,
+            printer: reassigned.printer_id,
+            event: "start",
+          }),
+        ),
+        /no longer exists/,
+      );
+      assert.equal((await getTasks())[0].cancelled, 1);
+      assert.equal((await getJobs()).length, 2);
+      await service.removeTask(form({ id: started.task_id }));
+      assert.deepEqual(await getJobs(), []);
+      assert.deepEqual(await getTasks(), []);
+
+      await service.project(
+        form({
+          source: "device",
+          model: "Case",
+          product: "C01",
+          folder: "case",
+          filename: ["a.gcode", "b.gcode", "c.gcode"],
+          exclude: "b.gcode",
+          minutes: [20, 40],
+          units: [1, 2],
+        }),
+      );
+      const [replacement] = await getProjects();
+      assert.deepEqual(
+        replacement.files.map((file) => file.name),
+        ["a.gcode", "c.gcode"],
+      );
+      await service.removeFile(form({ id: replacement.files[0].id }));
+      await service.task(
+        form({
+          project: replacement.id,
+          quantity: 2,
+          deadline: "2026-12-01T10:00",
+        }),
+      );
+      const remaining = await getJobs();
+      assert.equal(remaining.length, 1);
+      assert.equal(remaining[0].minutes, 40);
+      await service.removeJob(form({ id: remaining[0].id }));
+      assert.deepEqual(await getTasks(), []);
     } finally {
       if (globalThis.productionPool) await database().end();
       await db.query("DROP SCHEMA " + schema + " CASCADE");

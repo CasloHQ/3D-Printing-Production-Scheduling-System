@@ -1,7 +1,7 @@
 import { ListChecks, ListPlus, Box } from "lucide-react";
 import Link from "next/link";
 import { getProjects, getTasks } from "../../server/queries.mjs";
-import { Form } from "../../components/forms";
+import { Form, Remove } from "../../components/forms";
 import { Heading, Panel, Empty, Stamp, Status } from "../../components/display";
 export default async function Tasks() {
   const [projects, tasks] = await Promise.all([getProjects(), getTasks()]);
@@ -66,6 +66,7 @@ export default async function Tasks() {
                     "Deadline",
                     "Estimated / actual finish",
                     "Status",
+                    "Action",
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -87,6 +88,9 @@ export default async function Tasks() {
                           aria-label="Jobs finished"
                         />{" "}
                         {t.complete} / {t.total}
+                        {t.cancelled > 0 && (
+                          <small>{t.cancelled} cancelled</small>
+                        )}
                       </div>
                     </td>
                     <td data-label="Deadline">
@@ -97,18 +101,36 @@ export default async function Tasks() {
                     </td>
                     <td data-label="Status">
                       <Status
-                        tone={!t.eta || t.eta > t.deadline ? "warn" : "active"}
+                        tone={
+                          t.cancelled || !t.eta || t.eta > t.deadline
+                            ? "warn"
+                            : "active"
+                        }
                       >
-                        {!t.eta
-                          ? "Awaiting capacity"
-                          : t.complete === t.total
-                            ? t.eta > t.deadline
-                              ? "Finished late"
-                              : "Complete"
-                            : t.eta > t.deadline
-                              ? "Deadline at risk"
-                              : "On track"}
+                        {t.cancelled
+                          ? "Partially cancelled"
+                          : !t.eta
+                            ? "Awaiting capacity"
+                            : t.complete === t.total
+                              ? t.eta > t.deadline
+                                ? "Finished late"
+                                : "Complete"
+                              : t.eta > t.deadline
+                                ? "Deadline at risk"
+                                : "On track"}
                       </Status>
+                    </td>
+                    <td>
+                      <Remove
+                        item="Task"
+                        id={t.id}
+                        name={t.model + " · Task #" + t.id}
+                        running={t.running}
+                      >
+                        This removes the task and all its jobs from the
+                        schedule, including completed entries. The remaining
+                        queue will be replanned.
+                      </Remove>
                     </td>
                   </tr>
                 ))}

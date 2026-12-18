@@ -7,6 +7,10 @@ const destinations = new Map([
   ["task", "/tasks"],
   ["settings", "/settings"],
   ["event", "/"],
+  ["removeFile", "/projects"],
+  ["removePrinter", "/printers"],
+  ["removeTask", "/tasks"],
+  ["removeJob", "/"],
 ]);
 
 export async function POST(request, { params }) {

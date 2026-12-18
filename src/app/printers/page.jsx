@@ -1,7 +1,7 @@
 import { Printer, PlusCircle, ChevronDown } from "lucide-react";
 import { getPrinters } from "../../server/queries.mjs";
 import { Heading, Panel, Empty, Status } from "../../components/display";
-import { Form } from "../../components/forms";
+import { Form, Remove } from "../../components/forms";
 function Fields({ printer }) {
   return (
     <div className="pair">
@@ -88,6 +88,15 @@ export default async function Printers() {
                     Accept future jobs
                   </label>
                 </Form>
+                <Remove
+                  item="Printer"
+                  id={p.id}
+                  name={p.name}
+                  running={!!p.running}
+                >
+                  Queued jobs will move to available printers or wait for
+                  capacity. Completed jobs keep their printer history.
+                </Remove>
               </div>
             </details>
           ))}

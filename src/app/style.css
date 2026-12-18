@@ -692,6 +692,15 @@ fieldset {
   padding: 13px;
   margin: 0;
 }
+fieldset .check {
+  margin-block: 4px;
+}
+fieldset .pair[hidden] {
+  display: none;
+}
+fieldset .pair {
+  margin-top: 12px;
+}
 legend {
   padding: 0 5px;
 }
@@ -871,6 +880,69 @@ tr:target {
   font-size: 12px;
   min-height: 34px;
   padding: 6px 10px;
+}
+.job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.library-file > div {
+  flex: 1;
+}
+.remove {
+  color: #b02e40;
+  background: transparent;
+  border-color: #efd9de;
+  box-shadow: none;
+  font-size: 12px;
+  min-height: 34px;
+  padding: 6px 10px;
+  justify-self: start;
+}
+.remove svg {
+  color: inherit;
+}
+.remove:hover:enabled {
+  background: #fff1f3;
+  border-color: #e7a8b2;
+}
+.confirm {
+  width: min(410px, 92vw);
+  border: 0;
+  border-radius: 15px;
+  padding: 24px;
+  box-shadow: 0 16px 54px #0b193533;
+  color: var(--ink);
+  text-align: left;
+  font-size: 14px;
+}
+.confirm::backdrop {
+  background: #0d182e80;
+}
+.confirm strong {
+  display: block;
+  margin: 14px 0 6px;
+}
+.confirm p {
+  color: var(--muted);
+  margin-bottom: 22px;
+}
+.confirm .inline-form {
+  display: flex;
+  justify-content: flex-end;
+  align-items: start;
+  gap: 10px;
+}
+.confirm .form-end button {
+  background: #bb2b40;
+}
+.confirm .form-end button:hover {
+  background: #a01e32;
+}
+.confirm button {
+  min-height: 40px;
+  font-size: 13px;
 }
 @media (min-width: 1190px) {
   .fields[action$="/task"] {

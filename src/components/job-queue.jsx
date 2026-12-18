@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FileCode2, ListFilter, ListOrdered, Search } from "lucide-react";
 import { Panel, Stamp, Status, Empty } from "./display";
-import { Form } from "./forms";
+import { Form, Remove } from "./forms";
 
 function jobStatus(job) {
   if (job.actual_end) return "Complete";
@@ -57,21 +57,35 @@ function JobRow({ job, zone }) {
         </div>
       </td>
       <td>
-        {!job.actual_end && job.printer && (
-          <Form
-            compact
-            kind="event"
-            label={job.actual_start ? "Complete" : "Mark started"}
-          >
-            <input type="hidden" name="id" value={job.id} />
-            <input type="hidden" name="printer" value={job.printer_id} />
-            <input
-              type="hidden"
-              name="event"
-              value={job.actual_start ? "finish" : "start"}
-            />
-          </Form>
-        )}
+        <div className="job-actions">
+          {!job.actual_end && job.printer && (
+            <Form
+              compact
+              kind="event"
+              label={job.actual_start ? "Complete" : "Mark started"}
+            >
+              <input type="hidden" name="id" value={job.id} />
+              <input type="hidden" name="printer" value={job.printer_id} />
+              <input
+                type="hidden"
+                name="event"
+                value={job.actual_start ? "finish" : "start"}
+              />
+            </Form>
+          )}
+          {status !== "Printing" && (
+            <Remove
+              item="Job"
+              id={job.id}
+              name={job.name + " · Job #" + job.id + " · Task #" + job.task_id}
+            >
+              {job.actual_end
+                ? "Remove this completed entry from the schedule."
+                : "Cancel this print and replan the remaining queue."}{" "}
+              Removing the last job also removes its task from the register.
+            </Remove>
+          )}
+        </div>
       </td>
     </tr>
   );

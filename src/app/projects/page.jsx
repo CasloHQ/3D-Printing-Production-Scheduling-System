@@ -7,7 +7,7 @@ import {
   Library,
 } from "lucide-react";
 import { getProjects } from "../../server/queries.mjs";
-import { ProjectForm } from "../../components/forms";
+import { ProjectForm, Remove } from "../../components/forms";
 import { Heading, Panel, Empty } from "../../components/display";
 
 export default async function Projects() {
@@ -48,7 +48,7 @@ export default async function Projects() {
                   {project.folder}
                 </p>
                 {project.files.map((file) => (
-                  <div className="file" key={file.id}>
+                  <div className="file library-file" key={file.id}>
                     <FileCode2 size={16} />
                     <div>
                       {file.name}
@@ -56,6 +56,12 @@ export default async function Projects() {
                         {file.minutes} min · {file.units} per run
                       </small>
                     </div>
+                    <Remove item="File" id={file.id} name={file.name}>
+                      Remove this file from {project.model} for future tasks.
+                      Existing jobs and the original file on disk are preserved.
+                      Removing the last file also removes the project from the
+                      library.
+                    </Remove>
                   </div>
                 ))}
               </div>
