@@ -36,12 +36,19 @@ async function recalculate(db) {
 
 export class ProductionService {
   async project(data) {
-    const project = await inspectFolder(data.get("folder"));
+    const device = data.get("source") === "device";
+    const folder = required(data.get("folder"), "folder path");
     const filed = data.getAll("filename");
-    if (
+    if (device && (!filed.length || new Set(filed).size !== filed.length ||
+        filed.some(name => typeof name !== "string" || !/^[^/\\\x00]+\.gcode$/i.test(name))))
+      throw new InputError("Select a folder containing valid G-code filenames.");
+    const project = device
+      ? { folder, files: filed.map(name => ({ name })) }
+      : await inspectFolder(folder);
+    if (!device && (
       filed.length !== project.files.length ||
       filed.some((v, i) => v !== project.files[i].name)
-    )
+    ))
       throw new InputError(
         "Folder contents changed. Inspect the folder again.",
       );

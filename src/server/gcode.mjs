@@ -2,21 +2,8 @@ import { open, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { InputError, required } from "../domain/validation.mjs";
 
-export function duration(text) {
-  const seconds = text.match(/^;\s*TIME:\s*([\d.]+)/im);
-  if (seconds && Number(seconds[1]) > 0)
-    return Math.ceil(Number(seconds[1]) / 60);
-  const estimate = text.match(/^;\s*estimated printing time[^=\n]*=([^\n]+)/im);
-  if (!estimate) return null;
-  const units = { d: 86400, h: 3600, m: 60, s: 1 };
-  const total = [
-    ...estimate[1].matchAll(/(\d+(?:\.\d+)?)\s*([dhms])/gi),
-  ].reduce(
-    (sum, match) => sum + Number(match[1]) * units[match[2].toLowerCase()],
-    0,
-  );
-  return total ? Math.ceil(total / 60) : null;
-}
+import { inspectSample } from "../domain/gcode.mjs";
+export { duration } from "../domain/gcode.mjs";
 
 export async function inspectFolder(input) {
   const folder = required(input, "folder path");
@@ -53,12 +40,7 @@ export async function inspectFolder(input) {
           Math.max(0, size - chunk.length),
         );
         const sample = head + "\n" + chunk.toString();
-        if (!/^\s*(?:N\d+\s+)?[GMT]\d+\b/im.test(sample))
-          throw new InputError(
-            entry.name +
-              " has no recognizable G-code commands in its header or footer.",
-          );
-        files.push({ name: entry.name, minutes: duration(sample) });
+        files.push(inspectSample(entry.name, sample));
       } finally {
         await handle.close();
       }

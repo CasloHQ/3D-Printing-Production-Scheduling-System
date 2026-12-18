@@ -1,12 +1,25 @@
+import Image from "next/image";
 import Link from "next/link";
+import {
+  CalendarDays,
+  ChartGantt,
+  ChevronLeft,
+  ChevronRight,
+  Moon,
+  Plus,
+  Printer,
+} from "lucide-react";
 import { SleepWindow } from "../domain/schedule.mjs";
 import { Panel } from "./display";
+import { TimeMarker } from "./time-marker";
+import printer from "./printer.png";
 
 function shifted(day, amount) {
   const date = new Date(day);
   date.setDate(date.getDate() + amount);
   return date;
 }
+
 function dayKey(date) {
   return [
     date.getFullYear(),
@@ -14,14 +27,46 @@ function dayKey(date) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+
 const time = (date) =>
   date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+function DateNav({ day }) {
+  return (
+    <div className="date-nav">
+      <Link className="today" href="/">
+        Today
+      </Link>
+      <div>
+        <Link
+          aria-label="Previous day"
+          href={"/?day=" + dayKey(shifted(day, -1))}
+        >
+          <ChevronLeft size={16} />
+        </Link>
+        <span>
+          <CalendarDays size={15} />
+          {day.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })}
+        </span>
+        <Link aria-label="Next day" href={"/?day=" + dayKey(shifted(day, 1))}>
+          <ChevronRight size={16} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function Timeline({ day, printers, jobs, settings }) {
   const end = shifted(day, 1);
   const length = end - day;
+  const percent = (ms) => (100 * ms) / length + "%";
   const position = (from, to) => ({
-    left: (100 * (Math.max(+from, +day) - day)) / length + "%",
-    width: (100 * (Math.min(+to, +end) - Math.max(+from, +day))) / length + "%",
+    left: percent(Math.max(+from, +day) - day),
+    width: percent(Math.min(+to, +end) - Math.max(+from, +day)),
   });
   const sleep = new SleepWindow(settings.sleep_start, settings.sleep_end);
   const bands = [shifted(day, -1), day]
@@ -37,98 +82,109 @@ export function Timeline({ day, printers, jobs, settings }) {
   for (const j of jobs)
     if (j.start && j.start < end && j.finish > day)
       groups.get(j.printer_id)?.push(j);
+
   return (
     <Panel
       title="Printer timeline"
-      aside={
-        <div className="date-nav">
-          <Link
-            aria-label="Previous day"
-            href={"/?day=" + dayKey(shifted(day, -1))}
-          >
-            ‹
-          </Link>
-          <Link href="/" title="Return to today">
-            {day.toLocaleDateString("en-GB", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </Link>
-          <Link aria-label="Next day" href={"/?day=" + dayKey(end)}>
-            ›
-          </Link>
-        </div>
-      }
+      icon={ChartGantt}
+      aside={<DateNav day={day} />}
     >
-      <div className="scroll">
-        <div className="chart">
-          <div className="chart-row axis">
-            <strong>Printer</strong>
-            <div className="track">
-              {ticks.map((t) => (
-                <small
-                  key={+t}
-                  style={{ left: ((t - day) / length) * 100 + "%" }}
-                >
-                  {time(t)}
-                </small>
-              ))}
-            </div>
+      {!printers.length ? (
+        <div className="chart-empty">
+          <Image src={printer} width={168} height={168} alt="" />
+          <div>
+            <h3>Set up your first printer</h3>
+            <p>
+              Add a printer to start scheduling jobs and tracking print times.
+            </p>
+            <Link className="button" href="/printers">
+              <Plus size={17} />
+              Add printer
+            </Link>
           </div>
-          {printers.map((p) => (
-            <div className="chart-row" key={p.id}>
-              <strong>{p.name}</strong>
+        </div>
+      ) : (
+        <div
+          key={dayKey(day)}
+          className="scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Daily printer assignments"
+        >
+          <div className="chart">
+            <div className="chart-row axis">
+              <strong>Printer</strong>
               <div className="track">
-                {bands.map(([a, b]) => (
-                  <i className="sleep" key={a} style={position(a, b)} />
-                ))}
-                {groups.get(p.id).map((j) => (
-                  <a
-                    className={
-                      "slot " +
-                      (j.actual_end ? "done" : j.actual_start ? "live" : "")
-                    }
-                    href={"#job-" + j.id}
-                    key={j.id}
-                    title={
-                      j.name + " · " + time(j.start) + "–" + time(j.finish)
-                    }
-                    style={position(j.start, j.finish)}
-                  >
-                    {j.name}
-                  </a>
+                {ticks.map((t) => (
+                  <small key={+t} style={{ left: percent(t - day) }}>
+                    {time(t)}
+                  </small>
                 ))}
               </div>
             </div>
-          ))}
-          {!printers.length && (
-            <div className="chart-empty">
-              <strong>Your timeline is ready for its first printer</strong>
-              <Link href="/printers">Add a printer →</Link>
+            <div className="grid-lines">
+              {ticks.map((t) => (
+                <i key={+t} style={{ left: percent(t - day) }} />
+              ))}
+              {bands.map(([a, b]) => (
+                <i className="sleep" key={a} style={position(a, b)} />
+              ))}
+              <TimeMarker start={+day} end={+end} />
             </div>
-          )}
+            {printers.map((p) => (
+              <div className="chart-row" key={p.id}>
+                <strong>
+                  <Printer size={15} />
+                  {p.name}
+                  {!p.enabled && " (offline)"}
+                </strong>
+                <div className="track">
+                  {groups.get(p.id).map((j) => (
+                    <a
+                      className={
+                        "slot " +
+                        (j.actual_end
+                          ? "done"
+                          : j.actual_start
+                            ? "active"
+                            : "planned")
+                      }
+                      href={"#job-" + j.id}
+                      key={j.id}
+                      title={
+                        j.name + " · " + time(j.start) + "–" + time(j.finish)
+                      }
+                      style={position(j.start, j.finish)}
+                    >
+                      {j.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <footer className="legend">
         <span>
-          <i />
+          <i className="planned" />
           Scheduled
         </span>
         <span>
-          <i />
+          <i className="active" />
           Printing
         </span>
         <span>
-          <i />
+          <i className="done" />
           Complete
         </span>
-        <span>
-          <i />
-          Sleep window · {settings.sleep_start.slice(0, 5)}–
-          {settings.sleep_end.slice(0, 5)}
-        </span>
+        {bands.length > 0 && (
+          <span>
+            <Moon size={14} />
+            Sleep window · {settings.sleep_start.slice(0, 5)}–
+            {settings.sleep_end.slice(0, 5)}
+          </span>
+        )}
       </footer>
     </Panel>
   );

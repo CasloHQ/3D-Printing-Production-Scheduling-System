@@ -1,3 +1,4 @@
+import { ListChecks, ListPlus, Box } from "lucide-react";
 import Link from "next/link";
 import { getProjects, getTasks } from "../../server/queries.mjs";
 import { Form } from "../../components/forms";
@@ -10,7 +11,7 @@ export default async function Tasks() {
         title="Production tasks"
         description="Set quantities and deadlines for your registered projects."
       />
-      <Panel title="Create a task">
+      <Panel title="Create a task" icon={ListPlus}>
         {projects.length ? (
           <Form kind="task" label="Create and schedule">
             <label>
@@ -42,15 +43,17 @@ export default async function Tasks() {
             </div>
           </Form>
         ) : (
-          <Empty>
+          <Empty icon={Box} title="Start with a project">
             <Link href="/projects">Register a project</Link> to create your
             first task.
           </Empty>
         )}
       </Panel>
-      <Panel title="Task register">
+      <Panel title="Task register" icon={ListChecks} count={tasks.length}>
         {!tasks.length ? (
-          <Empty>No production tasks yet.</Empty>
+          <Empty title="No production tasks yet" icon={ListChecks}>
+            Scheduled tasks and their deadlines will appear here.
+          </Empty>
         ) : (
           <div className="scroll">
             <table>
@@ -75,18 +78,27 @@ export default async function Tasks() {
                       {t.model}
                       <small>Task #{t.id}</small>
                     </td>
-                    <td>{t.quantity}</td>
-                    <td>
-                      {t.complete} / {t.total}
+                    <td data-label="Quantity">{t.quantity}</td>
+                    <td data-label="Jobs finished">
+                      <div>
+                        <progress
+                          value={t.complete}
+                          max={t.total}
+                          aria-label="Jobs finished"
+                        />{" "}
+                        {t.complete} / {t.total}
+                      </div>
                     </td>
-                    <td>
+                    <td data-label="Deadline">
                       <Stamp value={t.deadline} />
                     </td>
-                    <td>
+                    <td data-label="Finish">
                       <Stamp value={t.eta} />
                     </td>
-                    <td>
-                      <Status tone={t.eta > t.deadline ? "warn" : ""}>
+                    <td data-label="Status">
+                      <Status
+                        tone={!t.eta || t.eta > t.deadline ? "warn" : "active"}
+                      >
                         {!t.eta
                           ? "Awaiting capacity"
                           : t.complete === t.total

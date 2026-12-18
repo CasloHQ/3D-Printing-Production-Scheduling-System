@@ -1,7 +1,9 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { FolderOpen, ChevronDown, HardDrive } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { chooseFolder, scan } from "../app/actions";
+import { inspectSelection } from "../domain/gcode.mjs";
+import { scan } from "../app/actions";
 
 export function Form({
   kind,
@@ -61,22 +63,29 @@ export function Form({
   );
 }
 export function ProjectForm() {
-  const [state, action, pending] = useActionState(scan, null);
+  const [serverResult, action, pending] = useActionState(scan, null);
   const [folder, setFolder] = useState("");
-  const [choosing, setChoosing] = useState(false);
-  const [pickerError, setPickerError] = useState("");
+  const [selection, setSelection] = useState(null);
+  const [reading, setReading] = useState(false);
+  const picker = useRef(null);
+  const state =
+    selection || (serverResult?.input === folder ? serverResult : null);
 
-  async function browse() {
-    setChoosing(true);
-    setPickerError("");
+  async function browse(event) {
+    const files = Array.from(event.target.files);
+    event.target.value = "";
+    if (!files.length) return;
+    setReading(true);
+    setSelection(null);
+    setFolder("");
     try {
-      const result = await chooseFolder();
-      if (result.folder) setFolder(result.folder);
-      if (result.error) setPickerError(result.error);
-    } catch {
-      setPickerError("Could not reach the folder picker. Enter the folder path to continue.");
+      setSelection(await inspectSelection(files));
+    } catch (error) {
+      setSelection({
+        error: error.message || "Could not read the selected folder.",
+      });
     } finally {
-      setChoosing(false);
+      setReading(false);
     }
   }
 
@@ -87,37 +96,68 @@ export function ProjectForm() {
         onReset={(e) => e.preventDefault()}
         className="fields"
       >
-        <label>
-          Local G-code folder
+        <div className="folder-picker">
+          <FolderOpen size={30} />
+          <label htmlFor="project-directory">Local G-code folder</label>
+          <small>Read .gcode files from this device.</small>
           <input
-            name="folder"
-            value={folder}
-            onChange={(event) => setFolder(event.target.value)}
-            required
-            placeholder="e.g. /Volumes/Prints/enclosure"
+            id="project-directory"
+            type="file"
+            webkitdirectory=""
+            multiple
+            hidden
+            disabled={reading || pending}
+            ref={picker}
+            onChange={browse}
           />
-          <small>Enter a full path on any mounted drive, or a folder relative to the G-code root.</small>
-        </label>
-        <div className="form-end">
-          <button type="button" onClick={browse} disabled={choosing || pending}>
-            {choosing ? "Choosing…" : "Choose folder…"}
-          </button>
-          <button disabled={choosing || pending}>
-            {pending ? "Reading…" : "Inspect folder"}
+          <button
+            type="button"
+            onClick={() => picker.current.click()}
+            disabled={reading || pending}
+          >
+            {reading ? "Reading…" : "Choose folder…"}
           </button>
         </div>
-        {(pickerError || state?.error) && (
+        <details className="server-folder">
+          <summary>
+            <HardDrive size={17} />
+            Use a server folder
+            <ChevronDown size={16} />
+          </summary>
+          <label>
+            Folder path
+            <input
+              name="folder"
+              value={folder}
+              disabled={reading || pending}
+              onChange={(event) => {
+                setFolder(event.target.value);
+                setSelection(null);
+              }}
+              required
+              placeholder="e.g. /Volumes/Prints/enclosure"
+            />
+          </label>
+          <button
+            className="secondary"
+            disabled={reading || pending || !folder.trim()}
+          >
+            {pending ? "Reading…" : "Inspect folder"}
+          </button>
+        </details>
+        {state?.error && (
           <span role="alert" className="error">
-            {pickerError || state.error}
+            {state.error}
           </span>
         )}
       </form>
-      {state?.files && state.input === folder && (
+      {state?.files && (
         <Form
           key={JSON.stringify(state)}
           kind="project"
           label="Register project"
         >
+          {selection && <input type="hidden" name="source" value="device" />}
           <input type="hidden" name="folder" value={state.folder} />
           <h3>Register files from {state.folder}</h3>
           <div className="pair">

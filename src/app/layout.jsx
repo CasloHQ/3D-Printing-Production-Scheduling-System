@@ -1,3 +1,4 @@
+import "@fontsource-variable/inter";
 import "./style.css";
 import { Navigation } from "../components/navigation";
 export const metadata = {
@@ -9,8 +10,11 @@ export default function Layout({ children }) {
   return (
     <html lang="en">
       <body>
-        <Navigation />
-        <main>{children}</main>
+        <a href="#main" className="skip">
+          Skip to content
+        </a>
+        <Navigation zone={Intl.DateTimeFormat().resolvedOptions().timeZone} />
+        <main id="main">{children}</main>
       </body>
     </html>
   );

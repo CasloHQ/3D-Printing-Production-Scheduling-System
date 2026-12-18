@@ -1,3 +1,4 @@
+import { Printer, PlusCircle, ChevronDown } from "lucide-react";
 import { getPrinters } from "../../server/queries.mjs";
 import { Heading, Panel, Empty, Status } from "../../components/display";
 import { Form } from "../../components/forms";
@@ -35,45 +36,63 @@ export default async function Printers() {
         title="Printers"
         description="Manage machine capacity and printer-specific changeover times."
       />
-      <Panel title="Add a printer">
-        <Form kind="printer" label="Add printer">
-          <Fields />
-        </Form>
-      </Panel>
-      <Panel title="Printer fleet">
-        {!printers.length && (
-          <Empty>Add a printer to make it available for scheduling.</Empty>
-        )}
-        {printers.map((p) => (
-          <details key={p.id}>
-            <summary>
-              {p.name}{" "}
-              <Status tone={p.running ? "active" : ""}>
-                {p.running
-                  ? "Printing"
-                  : !p.enabled
-                    ? "Offline"
-                    : p.changing
-                      ? "Changeover"
-                      : "Available"}
-              </Status>
-            </summary>
-            {p.running && <p>Printing {p.running}</p>}
-            <Form kind="printer">
-              <input type="hidden" name="id" value={p.id} />
-              <Fields printer={p} />
-              <label className="check">
-                <input
-                  type="checkbox"
-                  name="enabled"
-                  defaultChecked={p.enabled}
-                />
-                Accept future jobs
-              </label>
-            </Form>
-          </details>
-        ))}
-      </Panel>
+      <div className="split">
+        <Panel title="Add a printer" icon={PlusCircle}>
+          <Form kind="printer" label="Add printer">
+            <Fields />
+          </Form>
+        </Panel>
+        <Panel title="Printer fleet" icon={Printer} count={printers.length}>
+          {!printers.length && (
+            <Empty title="No printers yet" icon={Printer}>
+              Enter a printer name to add it to the schedule.
+            </Empty>
+          )}
+          {printers.map((p) => (
+            <details key={p.id}>
+              <summary>
+                <Printer size={18} />
+                <strong>{p.name}</strong>
+                <Status
+                  tone={
+                    p.running
+                      ? "planned"
+                      : !p.enabled
+                        ? "done"
+                        : p.changing
+                          ? "warn"
+                          : "active"
+                  }
+                >
+                  {p.running
+                    ? "Printing"
+                    : !p.enabled
+                      ? "Offline"
+                      : p.changing
+                        ? "Changeover"
+                        : "Available"}
+                </Status>
+                <ChevronDown size={16} />
+              </summary>
+              <div className="detail-body">
+                {p.running && <p>Printing {p.running}</p>}
+                <Form kind="printer">
+                  <input type="hidden" name="id" value={p.id} />
+                  <Fields printer={p} />
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      name="enabled"
+                      defaultChecked={p.enabled}
+                    />
+                    Accept future jobs
+                  </label>
+                </Form>
+              </div>
+            </details>
+          ))}
+        </Panel>
+      </div>
     </>
   );
 }

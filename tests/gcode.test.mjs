@@ -23,3 +23,19 @@ test("absolute project paths work even when the default drive is unavailable", a
   assert.equal((await inspectFolder(".")).folder, ".");
   await assert.rejects(inspectFolder(".."), /inside/);
 });
+
+test("browser folder selection reads direct G-code files and their footer estimates", async () => {
+  const { inspectSelection } = await import("../src/domain/gcode.mjs");
+  function selected(relativePath, contents) {
+    const file = new File([contents], relativePath.split("/").at(-1));
+    Object.defineProperty(file, "webkitRelativePath", { value: relativePath });
+    return file;
+  }
+  const project = await inspectSelection([
+    selected("Gear/nested/other.gcode", "G1 X2"),
+    selected("Gear/readme.txt", ""),
+    selected("Gear/base.GCODE", "G1 X5\n" + " ".repeat(140000) + "\n;TIME:125"),
+  ]);
+  assert.deepEqual(project, { folder: "Gear", files: [{ name: "base.GCODE", minutes: 3 }] });
+  await assert.rejects(inspectSelection([selected("Gear/bad.gcode", "notes")]), /no recognizable/);
+});
