@@ -21,17 +21,18 @@ export function duration(text) {
 export async function inspectFolder(input) {
   const folder = required(input, "folder path");
   try {
-    const root = await realpath(process.env.GCODE_ROOT || "./gcode");
-    const directory = await realpath(path.resolve(root, folder));
-    const relative = path.relative(root, directory);
-    if (
-      relative === ".." ||
-      relative.startsWith(".." + path.sep) ||
-      path.isAbsolute(relative)
-    )
-      throw new InputError(
-        "Choose a folder inside the configured G-code root.",
-      );
+    const absolute = path.isAbsolute(folder);
+    const root = absolute ? null : await realpath(process.env.GCODE_ROOT || "./gcode");
+    const directory = await realpath(
+      absolute ? folder : path.resolve(root, folder),
+    );
+    let projectFolder = directory;
+    if (!absolute) {
+      const relative = path.relative(root, directory);
+      if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative))
+        throw new InputError("Choose a relative folder inside the G-code root or enter a full path.");
+      projectFolder = relative || ".";
+    }
     const entries = (await readdir(directory, { withFileTypes: true }))
       .filter((f) => f.isFile() && /\.gcode$/i.test(f.name))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -62,11 +63,11 @@ export async function inspectFolder(input) {
         await handle.close();
       }
     }
-    return { folder: relative || ".", files };
+    return { folder: projectFolder, files };
   } catch (error) {
     if (error instanceof InputError) throw error;
     throw new InputError(
-      "Cannot read this folder. Check the G-code root, folder path and file permissions.",
+      "Cannot read this folder. Check that the drive is mounted and the folder path and permissions are correct.",
     );
   }
 }

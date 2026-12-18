@@ -52,7 +52,7 @@ export default async function Settings() {
         <dl>
           <dt>Workshop time zone</dt>
           <dd>{Intl.DateTimeFormat().resolvedOptions().timeZone}</dd>
-          <dt>G-code root folder</dt>
+          <dt>G-code root for relative paths</dt>
           <dd>{process.env.GCODE_ROOT || "./gcode"}</dd>
         </dl>
       </Panel>

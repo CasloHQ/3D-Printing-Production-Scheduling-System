@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { scan } from "../app/actions";
+import { chooseFolder, scan } from "../app/actions";
 
 export function Form({
   kind,
@@ -62,6 +62,24 @@ export function Form({
 }
 export function ProjectForm() {
   const [state, action, pending] = useActionState(scan, null);
+  const [folder, setFolder] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  const [pickerError, setPickerError] = useState("");
+
+  async function browse() {
+    setChoosing(true);
+    setPickerError("");
+    try {
+      const result = await chooseFolder();
+      if (result.folder) setFolder(result.folder);
+      if (result.error) setPickerError(result.error);
+    } catch {
+      setPickerError("Could not reach the folder picker. Enter the folder path to continue.");
+    } finally {
+      setChoosing(false);
+    }
+  }
+
   return (
     <>
       <form
@@ -73,22 +91,28 @@ export function ProjectForm() {
           Local G-code folder
           <input
             name="folder"
+            value={folder}
+            onChange={(event) => setFolder(event.target.value)}
             required
-            placeholder="e.g. enclosure/revision-2"
+            placeholder="e.g. /Volumes/Prints/enclosure"
           />
+          <small>Enter a full path on any mounted drive, or a folder relative to the G-code root.</small>
         </label>
-        <div>
-          <button disabled={pending}>
+        <div className="form-end">
+          <button type="button" onClick={browse} disabled={choosing || pending}>
+            {choosing ? "Choosing…" : "Choose folder…"}
+          </button>
+          <button disabled={choosing || pending}>
             {pending ? "Reading…" : "Inspect folder"}
           </button>
         </div>
-        {state?.error && (
+        {(pickerError || state?.error) && (
           <span role="alert" className="error">
-            {state.error}
+            {pickerError || state.error}
           </span>
         )}
       </form>
-      {state?.files && (
+      {state?.files && state.input === folder && (
         <Form
           key={JSON.stringify(state)}
           kind="project"

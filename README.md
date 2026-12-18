@@ -14,13 +14,13 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [the local application](http://127.0.0.1:3000). Adjust `DATABASE_URL` in `.env` for your database credentials. Set `GCODE_ROOT` to the directory containing the project's G-code folders and `TZ` to the workshop's IANA time zone. The example uses Asia/Colombo. Restart the app after changing the environment. For a production build use `npm run build` and `npm start`. Both server commands bind to loopback for single-operator use.
+Open [the local application](http://127.0.0.1:3000). Adjust `DATABASE_URL` in `.env` for your database credentials. Set `GCODE_ROOT` to the default directory for relative G-code paths and `TZ` to the workshop's IANA time zone. The example uses Asia/Colombo. Restart the app after changing the environment. For a production build use `npm run build` and `npm start`. Both server commands bind to loopback for single-operator use.
 
 ## Run a production task
 
 1. In **Printers**, register a machine. Leave its changeover delay blank to inherit the global setting.
 2. In **Configuration**, set the operator sleep window and global changeover delay. Equal start and end times disable the sleep window.
-3. In **Projects**, enter a local folder relative to the configured root, or an absolute path inside it. Inspect the folder, review the files and register the model with a unique Product ID. The importer reads regular `.gcode` files directly inside the folder. It recognizes Cura TIME and Prusa-style estimated printing time comments. Enter minutes manually when a file lacks an estimate.
+3. In **Projects**, click **Choose folder…** to select a folder on any mounted drive, or enter its path. The picker opens on the computer running the app and uses Zenity on Linux. Inspect the folder, review the files and register the model with a unique Product ID. The importer reads regular `.gcode` files directly inside the folder. It recognizes Cura TIME and Prusa-style estimated printing time comments. Enter minutes manually when a file lacks an estimate.
 4. In **Tasks**, select the project, enter a quantity and a local deadline, and create the task. The task register shows completion counts, estimated finish and deadline risk.
 5. In **Schedule**, browse dates and select a timeline block to locate its job. Mark the job started when printing begins and complete it when the printer finishes. These events record timestamps and recalculate pending work.
 
